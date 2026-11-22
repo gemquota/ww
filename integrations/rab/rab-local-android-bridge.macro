@@ -483,9 +483,9 @@
         "borderWidth": 1,
         "variableWidth": false,
         "widthPercentage": 10,
-        "configuredActionJson": "{\"m_classType\":\"FloatingTextAction\",\"m_SIGUID\":0,\"option\":2}",
+        "configuredActionJson": "{\"m_classType\":\"FloatingTextAction\",\"m_SIGUID\":0,\"option\":1,\"identifier\":\"rab_action_status\"}",
         "configuredActionClassType": "FloatingTextAction",
-        "configuredActionName": "Close all RAB action viewer overlays",
+        "configuredActionName": "Close RAB action viewer",
         "hideOnClick": true
       },
       {
@@ -511,7 +511,14 @@
       {
         "m_classType": "FloatingTextAction",
         "m_SIGUID": 0,
-        "option": 2
+        "option": 1,
+        "identifier": "rab_action_status"
+      },
+      {
+        "m_classType": "FloatingTextAction",
+        "m_SIGUID": 0,
+        "option": 1,
+        "identifier": "rab_action_close"
       },
       {
         "m_classType": "HttpServerResponseAction",
