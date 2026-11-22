@@ -23,7 +23,8 @@ def main():
     action_observe.add_argument("action_id")
     action_observe.add_argument("--state", required=True)
     action_observe.add_argument("--source", default="Termalin-VNC")
-    action_observe.add_argument("--match", choices=("yes", "no", "unknown"), default="unknown")
+    action_observe.add_argument("--match", choices=("yes", "no", "unknown"), default="unknown",
+                                help="operator-supplied comparison claim only; cannot mark an action VERIFIED")
     action_observe.add_argument("--captured-at", type=float)
     action_observe.add_argument("--received-at", type=float)
     action_observe.add_argument("--confidence", type=float, default=0.9)
