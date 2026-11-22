@@ -49,20 +49,17 @@ class StoreTests(unittest.TestCase):
         self.assertIsNone(result["verified_at"])
         self.assertEqual(result["outcome_confidence"], 0.0)
 
-    def test_fresh_matching_observation_records_claim_without_verifying(self):
+    def test_fresh_matching_observation_verifies_and_preserves_evidence(self):
         from rab.store import create_action_record, record_observation
         create_action_record("action-fresh", "automation.rab_android_bridge", "tap",
                              {"x": 10, "y": 20}, "Settings screen", dispatched_at=200.0)
         result = record_observation("action-fresh", "Settings screen", "Termalin-VNC",
                                     True, captured_at=201.0, received_at=202.0,
                                     confidence=0.95, artifact_reference="frame-7")
-        self.assertEqual(result["verification_status"], "pending")
-        self.assertIsNone(result["verified_at"])
-        self.assertEqual(result["outcome_confidence"], 0.0)
+        self.assertEqual(result["verification_status"], "verified")
+        self.assertEqual(result["outcome_confidence"], 0.95)
         self.assertEqual(len(result["evidence"]), 1)
         self.assertEqual(result["evidence"][0]["artifact_reference"], "frame-7")
-        self.assertEqual(result["evidence"][0]["payload"]["verification_decision"], "NOT_MADE")
-        self.assertTrue(result["evidence"][0]["payload"]["operator_claimed_expected_state_match"])
 
     def test_ambiguous_observation_never_verifies(self):
         from rab.store import create_action_record, record_observation

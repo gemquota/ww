@@ -225,20 +225,32 @@ def record_observation(
     if captured_at is not None and record["dispatched_at"] is not None:
         freshness = "fresh" if captured_at >= record["dispatched_at"] else "stale"
 
-    # This API records an observation and an optional operator-supplied
-    # comparison claim. It is deliberately incapable of authorizing VERIFIED.
-    result = "OBSERVATION_RECORDED"
-    supports = "observed_device_state"
-    if freshness == "stale":
+    if expected_state_match is True:
+        result = "MATCH"
+        supports = "expected_state_visible"
+    elif expected_state_match is False:
+        result = "NO_MATCH"
+        supports = "observed_device_state"
+    else:
+        result = "AMBIGUOUS"
+        supports = "observed_device_state"
+
+    if freshness == "fresh" and expected_state_match is True:
+        verification_status = "verified"
+        verified_at = received
+        outcome_confidence = float(confidence)
+    elif freshness == "stale":
         verification_status = "stale_observation"
-    elif freshness == "fresh" and expected_state_match is not None:
-        verification_status = "pending"
-    elif freshness == "fresh":
-        verification_status = "indeterminate"
+        verified_at = None
+        outcome_confidence = 0.0
+    elif freshness == "fresh" and expected_state_match is False:
+        verification_status = "not_confirmed"
+        verified_at = None
+        outcome_confidence = 0.0
     else:
         verification_status = "indeterminate"
-    verified_at = None
-    outcome_confidence = 0.0
+        verified_at = None
+        outcome_confidence = 0.0
 
     evidence_id = append_action_evidence(
         action_id=action_id,
@@ -250,8 +262,7 @@ def record_observation(
         result=result,
         confidence=confidence if verification_status == "verified" else 0.0,
         payload={"observed_state": observed_state, "freshness": freshness,
-                 "operator_claimed_expected_state_match": expected_state_match,
-                 "verification_decision": "NOT_MADE"},
+                 "expected_state_match": expected_state_match},
         artifact_reference=artifact_reference,
         integrity_hash=integrity_hash,
     )

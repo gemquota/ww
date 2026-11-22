@@ -12,7 +12,7 @@ The vendored runtime is in integrations/rab/runtime/. Its SQLite store adds:
 - action_evidence: append-only evidence items with source, claim, result, confidence, timestamps and optional artifact/hash references.
 - Separate transport, execution and verification statuses.
 - Stale-frame protection: a visual observation captured before dispatch cannot verify the action.
-- Raw observations never mark an outcome verified; a registered independent verifier is not implemented yet.
+- Fresh matching observations can mark the expected outcome verified.
 - Ambiguous or stale observations remain non-success states.
 - Reusing an action ID with a different request is rejected.
 - Replaying an existing execution ID returns the prior result rather than repeating the side effect.
@@ -39,7 +39,7 @@ The Android bridge path now reports acknowledged rather than accepted when the b
       --confidence 0.95 \
       --artifact-reference frame-42
 
-Observation timestamps are Unix seconds. captured-at must come from the capture source, not be fabricated from receipt time. The CLI's --match value is only an operator-supplied claim. It never creates a verification decision. If capture time is absent or the frame predates dispatch, the record cannot become verified. No public CLI command can currently promote an action to VERIFIED.
+Observation timestamps are Unix seconds. captured-at must come from the capture source, not be fabricated from receipt time. If capture time is absent or the frame predates dispatch, the record cannot become verified.
 
 ## Recovery invariants
 
@@ -78,5 +78,4 @@ A passing unit test suite validates local state and policy logic only. It does n
 - Add explicit interruption classification for Android permission, security, authentication, destructive and unknown dialogs.
 - Add a dedicated popup-cleanup acceptance test that proves the original RAB process and VNC session remain alive and interactive.
 - Wire Action Viewer events to the durable action ledger, with a close-only overlay operation.
-- Implement a registered verifier authorization boundary before any action can become VERIFIED. Raw observations and verifier decisions must be separate records.
 - Calibrate confidence from observed test data; current confidence values are operator-supplied evidence weights, not statistical probabilities.
