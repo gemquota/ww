@@ -71,7 +71,8 @@ X-API-Key: <local-api-key>
 
 The response contains `provider: "gemini-web-session"`, the review text and
 the Gemini conversation ID. Review sessions are namespaced separately from
-ordinary browser chats.
+ordinary browser chats. A supplied conversation ID must match the active
+session; cross-session IDs are rejected with HTTP 409.
 
 This is still a device-hosted service. The backend binds to loopback by
 default. A remote Muse runtime cannot reach it until the user configures a
