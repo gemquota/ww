@@ -194,7 +194,7 @@ async def runtime_status():
         "platform": sys.platform,
         "execution_backend": "current-process",
         "gemini_credentials_configured": credentials_ready,
-        "features": ["conversation-runtime", "tool-feedback", "local-approval", "sse-streaming"],
+        "features": ["conversation-runtime", "tool-feedback", "local-approval", "sse-streaming", "gemini-web-review"],
     }
 
 
