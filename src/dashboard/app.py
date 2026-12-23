@@ -64,6 +64,20 @@ class ChatResponse(BaseModel):
     conversation_id: Optional[str] = None
 
 
+class GeminiReviewRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=20000)
+    session_name: str = Field(default="muse-review", min_length=1, max_length=96, pattern=r"^[A-Za-z0-9._:-]+$")
+    conversation_id: Optional[str] = Field(default=None, max_length=256)
+
+
+class GeminiReviewResponse(BaseModel):
+    status: str
+    provider: str
+    response: str
+    session_name: str
+    conversation_id: Optional[str] = None
+
+
 # API Versioning & Rate Limiting
 @app.middleware("http")
 async def api_versioning_and_rate_limit(request, call_next):
@@ -182,6 +196,44 @@ async def runtime_status():
         "gemini_credentials_configured": credentials_ready,
         "features": ["conversation-runtime", "tool-feedback", "local-approval", "sse-streaming"],
     }
+
+
+@app.post(
+    "/api/v1/providers/gemini/review",
+    response_model=GeminiReviewResponse,
+    dependencies=[Security(verify_api_key)],
+)
+async def gemini_review(request: GeminiReviewRequest):
+    """Call the authenticated Gemini Web session without entering WW's local tool loop.
+
+    This is a model-only review surface: it does not expose workspace tools,
+    shell execution, RAB device actions or local approval controls.
+    """
+    if not request.prompt.strip():
+        raise HTTPException(status_code=400, detail="Empty review prompt")
+    # Keep provider-review conversations separate from ordinary browser chats.
+    session_name = f"muse-review:{request.session_name}"
+    try:
+        async with _browser_sessions.acquire(
+            session_name, lambda: _create_browser_client(session_name)
+        ) as conversation:
+            if request.conversation_id and request.conversation_id != conversation.client.active_chat_id:
+                await conversation.client.resume_conversation(request.conversation_id)
+            output = await conversation.client.ask_output(request.prompt)
+            response_text = getattr(output, "text", None) or str(output)
+            return GeminiReviewResponse(
+                status="ok",
+                provider="gemini-web-session",
+                response=response_text,
+                session_name=session_name,
+                conversation_id=conversation.client.active_chat_id,
+            )
+    except SessionCapacityError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Gemini review failed: {type(exc).__name__}") from exc
 
 
 @app.post("/chat", response_model=ChatResponse, dependencies=[Security(verify_api_key)])
