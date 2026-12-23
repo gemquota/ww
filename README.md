@@ -158,10 +158,24 @@ The frontend streams responses and tool lifecycle events, renders Markdown and c
 - GET /api/v1/health — authenticated API health
 - GET /api/v1/runtime — workspace, runtime and credential readiness
 - POST /api/v1/chat/stream — streaming chat and tool lifecycle events (SSE)
+- POST /api/v1/providers/gemini/review — authenticated, model-only Gemini Web review without local tool execution
 - POST /chat — non-streaming compatibility endpoint
 - POST /tools/execute — opt-in read-only direct tool API; disabled unless WW_REMOTE_TOOLS_ENABLED=1
 
 Model-generated privileged tool calls are handled by the shared runtime and require local approval in the backend terminal. The direct browser tool endpoint remains read-only and disabled by default.
+### Gemini Web review bridge
+
+The authenticated `POST /api/v1/providers/gemini/review` route exposes the
+existing cookie-authenticated Gemini Web session for model-only review
+requests. It uses the shared `WWClient` transport but bypasses the local
+tool-execution loop, so a caller cannot invoke workspace writes, shell tools
+or RAB through this endpoint.
+
+The API remains loopback-only by default. Remote use from Muse requires an
+explicit private HTTPS tunnel/VPN and the local API key; do not expose the
+backend directly to the public internet. Google session cookies never leave
+the WW device. See [the endpoint contract](docs/api/dashboard.md#gemini-web-review-adapter).
+
 ### Project context export and attachment
 
 Run `/context` from inside a project to detect its Git/project root, recursively inventory its directories and files, and attach a structured JSON snapshot to the active Gemini conversation. You can also pass an explicit path:
