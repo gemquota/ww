@@ -50,7 +50,7 @@ def test_gemini_review_uses_dedicated_session_and_direct_web_chat():
     request = dashboard_module.GeminiReviewRequest(
         prompt="Review this change for correctness and security.",
         session_name="muse-pr-review",
-        conversation_id="existing-gemini-chat",
+        conversation_id="gemini-chat-123",
     )
 
     with patch.object(dashboard_module, "_browser_sessions", store):
@@ -61,7 +61,7 @@ def test_gemini_review_uses_dedicated_session_and_direct_web_chat():
     assert result.response == "independent Gemini review"
     assert result.conversation_id == "gemini-chat-123"
     assert store.session_name == "muse-review:muse-pr-review"
-    assert store.conversation.client.resumed == "existing-gemini-chat"
+    assert store.conversation.client.resumed is None
     assert store.conversation.client.prompts == [request.prompt]
 
 
@@ -77,3 +77,22 @@ def test_gemini_review_rejects_blank_prompt():
         assert getattr(exc, "detail", "") == "Empty review prompt"
     else:
         raise AssertionError("blank prompt was accepted")
+
+
+
+def test_gemini_review_rejects_conversation_id_from_another_session():
+    from fastapi import HTTPException
+
+    store = _FakeSessionStore()
+    request = dashboard_module.GeminiReviewRequest(
+        prompt="Review this change.",
+        session_name="muse-pr-review",
+        conversation_id="some-other-chat",
+    )
+    with patch.object(dashboard_module, "_browser_sessions", store):
+        try:
+            asyncio.run(dashboard_module.gemini_review(request))
+        except HTTPException as exc:
+            assert exc.status_code == 409
+        else:
+            raise AssertionError("cross-session conversation ID was accepted")
