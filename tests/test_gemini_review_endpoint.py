@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+from importlib import import_module
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src.dashboard import app as dashboard_module
+dashboard_module = import_module("src.dashboard.app")
 
 
 class _FakeClient:
@@ -73,6 +74,6 @@ def test_gemini_review_rejects_blank_prompt():
     try:
         asyncio.run(dashboard_module.gemini_review(request))
     except Exception as exc:
-        assert "Empty review prompt" in str(exc)
+        assert getattr(exc, "detail", "") == "Empty review prompt"
     else:
         raise AssertionError("blank prompt was accepted")
