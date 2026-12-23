@@ -218,7 +218,10 @@ async def gemini_review(request: GeminiReviewRequest):
             session_name, lambda: _create_browser_client(session_name)
         ) as conversation:
             if request.conversation_id and request.conversation_id != conversation.client.active_chat_id:
-                await conversation.client.resume_conversation(request.conversation_id)
+                raise HTTPException(
+                    status_code=409,
+                    detail="Conversation ID does not belong to this active review session.",
+                )
             output = await conversation.client.ask_output(request.prompt)
             response_text = getattr(output, "text", None) or str(output)
             return GeminiReviewResponse(
