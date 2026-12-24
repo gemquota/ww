@@ -52,6 +52,9 @@ class _FailingSessionStore:
 
 
 class _FakeSessionStore:
+    async def close_all(self):
+        return None
+
     def __init__(self):
         self.session_name = None
         self.conversation = _FakeConversation()
