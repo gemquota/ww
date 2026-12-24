@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -euo pipefail
-ROOT="/root/projects/ww"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA="$HOME/.local/share/ww"
 PID="$DATA/api.pid"
 LOG="$DATA/api.log"

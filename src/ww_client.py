@@ -47,7 +47,20 @@ class WWClient:
                 raise RuntimeError(
                     "gemini-webapi is not installed. Run: pip install -r requirements.txt"
                 ) from exc
-            factory = GeminiClient
+            class ValidatedGeminiClient(GeminiClient):
+                async def _init_rpc(self) -> None:
+                    # gemini-webapi currently accepts token-shaped fields from Google's
+                    # sign-in page as if they came from Gemini. That produces a false
+                    # successful init followed by slow, repeated HTTP 400 RPC failures.
+                    if "identityfrontendauthuiserver" in (self.build_label or ""):
+                        raise RuntimeError(
+                            "Google redirected the Gemini session to its sign-in page. "
+                            "Refresh cookies.txt from a browser currently signed in to "
+                            "gemini.google.com, then retry."
+                        )
+                    await super()._init_rpc()
+
+            factory = ValidatedGeminiClient
         client = factory(self.secure_1psid, self.secure_1psidts)
         try:
             await client.init(timeout=45, auto_refresh=True)

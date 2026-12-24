@@ -193,10 +193,14 @@ async def _create_browser_client(session_id: str) -> BrowserConversation:
     try:
         await client.connect()
     except Exception as exc:
-        raise HTTPException(
-            status_code=503,
-            detail="Gemini Web Chat is unavailable. Check SECURE_1PSID and WW_COOKIE_FILE.",
-        ) from exc
+        detail = "Gemini Web Chat is unavailable. Check SECURE_1PSID and WW_COOKIE_FILE."
+        if "Google redirected the Gemini session to its sign-in page" in str(exc):
+            detail = (
+                "Google redirected the Gemini session to its sign-in page. "
+                "Refresh cookies.txt from a browser currently signed in to "
+                "gemini.google.com, then retry."
+            )
+        raise HTTPException(status_code=503, detail=detail) from exc
     runtime = ConversationRuntime(client, workspace_root=WORKSPACE_ROOT, session_id=session_id)
     return BrowserConversation(client, runtime)
 
