@@ -1,0 +1,51 @@
+name: WW Jev UI controller validation
+
+on:
+  pull_request:
+    paths:
+      - "src/ui_*.py"
+      - "src/rab_ui_controller.py"
+      - "src/conversation_runtime.py"
+      - "src/dashboard/app.py"
+      - "tests/test_ui_*.py"
+      - "tests/test_conversation_runtime_device_policy.py"
+      - "tests/test_rab_ui_controller.py"
+      - ".github/workflows/jev-ui-validation.yml"
+  push:
+    branches: ["feat/jev-ui-decision-controller"]
+    paths:
+      - "src/ui_*.py"
+      - "src/rab_ui_controller.py"
+      - "src/conversation_runtime.py"
+      - "src/dashboard/app.py"
+      - "tests/test_ui_*.py"
+      - "tests/test_rab_ui_controller.py"
+      - ".github/workflows/jev-ui-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  jev-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dashboard.txt
+      - name: Compile controller and tests
+        run: python -m compileall -q src/ui_observation.py src/ui_decision.py src/ui_controller.py src/ui_deliberation.py src/rab_ui_controller.py src/conversation_runtime.py src/dashboard/app.py tests/test_ui_observation_privacy.py tests/test_conversation_runtime_device_policy.py
+      - name: Run focused controller tests
+        run: |
+          python -m unittest discover -s tests -p 'test_ui_observation_privacy.py' -v
+          python -m unittest discover -s tests -p 'test_ui_controller.py' -v
+          python -m unittest discover -s tests -p 'test_ui_decision.py' -v
+          python -m unittest discover -s tests -p 'test_ui_deliberation.py' -v
+          python -m unittest discover -s tests -p 'test_rab_ui_controller.py' -v
+          python -m unittest discover -s tests -p 'test_conversation_runtime_device_policy.py' -v
