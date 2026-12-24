@@ -171,5 +171,23 @@ class GeminiReviewEndpointTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
 
 
+    def test_authenticated_http_route_returns_model_only_review(self):
+        store = _FakeSessionStore()
+        with patch.dict(os.environ, {"WW_DASHBOARD_API_KEY": "test-secret", "WW_DASHBOARD_API_KEYS": ""}, clear=False):
+            with patch.object(dashboard_module, "_browser_sessions", store):
+                with TestClient(dashboard_module.app) as client:
+                    response = client.post(
+                        "/api/v1/providers/gemini/review",
+                        json={"prompt": "Review this.", "session_name": "muse-review"},
+                        headers={"X-API-Key": "test-secret"},
+                    )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["provider"], "gemini-web-session")
+        self.assertEqual(payload["response"], "independent Gemini review")
+        self.assertEqual(payload["session_name"], "muse-review:muse-review")
+        self.assertNotIn("api_key", payload)
+
+
 if __name__ == "__main__":
     unittest.main()
