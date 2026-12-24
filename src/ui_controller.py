@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from src.ui_decision import JevConfigurationError, JevRequestError, decide_ui_action, jev_enabled
+from src.ui_observation import coarse_ui_observation
 
 DEFAULT_DB = Path(os.getenv(
     "WW_UI_CONTROLLER_DB",
@@ -101,6 +102,7 @@ async def decide(
     db_path: Path = DEFAULT_DB,
 ) -> dict:
     """Route decision to Jev (S1) or host deliberation (S2), fail safely."""
+    observation = coarse_ui_observation(observation)
     memory = experience_summary(observation, candidates, db_path)
     s1: dict | None = None
     if jev_enabled():
