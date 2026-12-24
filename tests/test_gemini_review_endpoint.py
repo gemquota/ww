@@ -96,3 +96,29 @@ def test_gemini_review_rejects_conversation_id_from_another_session():
             assert exc.status_code == 409
         else:
             raise AssertionError("cross-session conversation ID was accepted")
+
+\n\ndef test_gemini_review_session_name_is_constrained():
+    from pydantic import ValidationError
+
+    for invalid in ("", "space name", "../other-session", "session?x=1"):
+        try:
+            dashboard_module.GeminiReviewRequest(
+                prompt="Review this change.",
+                session_name=invalid,
+            )
+        except ValidationError:
+            continue
+        raise AssertionError(f"unsafe session name was accepted: {invalid!r}")
+
+
+def test_gemini_review_request_rejects_oversized_prompt():
+    from pydantic import ValidationError
+
+    try:
+        dashboard_module.GeminiReviewRequest(
+            prompt="x" * 20001,
+            session_name="muse-review",
+        )
+    except ValidationError:
+        return
+    raise AssertionError("oversized review prompt was accepted")
