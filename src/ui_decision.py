@@ -13,6 +13,8 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+from src.ui_observation import coarse_ui_observation
+
 API_URL = "https://api.typesafe.ai/v1/systemone"
 DEFAULT_MODEL = "jev-latest"
 MAX_STATE_BYTES = 16_384
@@ -102,6 +104,9 @@ async def decide_ui_action(
         seen.add(action_id)
         normalized.append({"id": action_id, "description": description, "risk": risk})
 
+    # Enforce the privacy boundary here so every caller, including standalone
+    # API routes, sends only coarse labels to the hosted decision service.
+    observation = coarse_ui_observation(observation)
     state = {
         "objective": objective[:1000],
         "ui_observation": observation,
