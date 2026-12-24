@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import unittest
 from contextlib import asynccontextmanager
 from importlib import import_module
 from types import SimpleNamespace
 from unittest.mock import patch
+
+from fastapi import HTTPException
+from pydantic import ValidationError
 
 dashboard_module = import_module("src.dashboard.app")
 
@@ -45,82 +49,64 @@ class _FakeSessionStore:
         yield self.conversation
 
 
-def test_gemini_review_uses_dedicated_session_and_direct_web_chat():
-    store = _FakeSessionStore()
-    request = dashboard_module.GeminiReviewRequest(
-        prompt="Review this change for correctness and security.",
-        session_name="muse-pr-review",
-        conversation_id="gemini-chat-123",
-    )
-
-    with patch.object(dashboard_module, "_browser_sessions", store):
-        result = asyncio.run(dashboard_module.gemini_review(request))
-
-    assert result.status == "ok"
-    assert result.provider == "gemini-web-session"
-    assert result.response == "independent Gemini review"
-    assert result.conversation_id == "gemini-chat-123"
-    assert store.session_name == "muse-review:muse-pr-review"
-    assert store.conversation.client.resumed is None
-    assert store.conversation.client.prompts == [request.prompt]
-
-
-def test_gemini_review_rejects_blank_prompt():
-    request = dashboard_module.GeminiReviewRequest.model_construct(
-        prompt="   ",
-        session_name="muse-review",
-        conversation_id=None,
-    )
-    try:
-        asyncio.run(dashboard_module.gemini_review(request))
-    except Exception as exc:
-        assert getattr(exc, "detail", "") == "Empty review prompt"
-    else:
-        raise AssertionError("blank prompt was accepted")
-
-
-
-def test_gemini_review_rejects_conversation_id_from_another_session():
-    from fastapi import HTTPException
-
-    store = _FakeSessionStore()
-    request = dashboard_module.GeminiReviewRequest(
-        prompt="Review this change.",
-        session_name="muse-pr-review",
-        conversation_id="some-other-chat",
-    )
-    with patch.object(dashboard_module, "_browser_sessions", store):
-        try:
-            asyncio.run(dashboard_module.gemini_review(request))
-        except HTTPException as exc:
-            assert exc.status_code == 409
-        else:
-            raise AssertionError("cross-session conversation ID was accepted")
-
-
-
-def test_gemini_review_session_name_is_constrained():
-    from pydantic import ValidationError
-
-    for invalid in ("", "space name", "../other-session", "session?x=1"):
-        try:
-            dashboard_module.GeminiReviewRequest(
-                prompt="Review this change.",
-                session_name=invalid,
-            )
-        except ValidationError:
-            continue
-        raise AssertionError(f"unsafe session name was accepted: {invalid!r}")
-
-
-def test_gemini_review_request_rejects_oversized_prompt():
-    from pydantic import ValidationError
-
-    try:
-        dashboard_module.GeminiReviewRequest(
-            prompt="x" * 20001,
-            session_name="muse-review",
+class GeminiReviewEndpointTests(unittest.TestCase):
+    def test_uses_dedicated_session_and_direct_web_chat(self):
+        store = _FakeSessionStore()
+        request = dashboard_module.GeminiReviewRequest(
+            prompt="Review this change for correctness and security.",
+            session_name="muse-pr-review",
+            conversation_id="gemini-chat-123",
         )
-    except ValidationError:
-        return
-    raise AssertionError("oversized review prompt was accepted")
+
+        with patch.object(dashboard_module, "_browser_sessions", store):
+            result = asyncio.run(dashboard_module.gemini_review(request))
+
+        self.assertEqual(result.status, "ok")
+        self.assertEqual(result.provider, "gemini-web-session")
+        self.assertEqual(result.response, "independent Gemini review")
+        self.assertEqual(result.conversation_id, "gemini-chat-123")
+        self.assertEqual(store.session_name, "muse-review:muse-pr-review")
+        self.assertIsNone(store.conversation.client.resumed)
+        self.assertEqual(store.conversation.client.prompts, [request.prompt])
+
+    def test_rejects_blank_prompt(self):
+        request = dashboard_module.GeminiReviewRequest.model_construct(
+            prompt="   ",
+            session_name="muse-review",
+            conversation_id=None,
+        )
+        with self.assertRaises(HTTPException) as caught:
+            asyncio.run(dashboard_module.gemini_review(request))
+        self.assertEqual(caught.exception.detail, "Empty review prompt")
+
+    def test_rejects_conversation_id_from_another_session(self):
+        store = _FakeSessionStore()
+        request = dashboard_module.GeminiReviewRequest(
+            prompt="Review this change.",
+            session_name="muse-pr-review",
+            conversation_id="some-other-chat",
+        )
+        with patch.object(dashboard_module, "_browser_sessions", store):
+            with self.assertRaises(HTTPException) as caught:
+                asyncio.run(dashboard_module.gemini_review(request))
+        self.assertEqual(caught.exception.status_code, 409)
+
+    def test_session_name_is_constrained(self):
+        for invalid in ("", "space name", "../other-session", "session?x=1"):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValidationError):
+                    dashboard_module.GeminiReviewRequest(
+                        prompt="Review this change.",
+                        session_name=invalid,
+                    )
+
+    def test_rejects_oversized_prompt(self):
+        with self.assertRaises(ValidationError):
+            dashboard_module.GeminiReviewRequest(
+                prompt="x" * 20001,
+                session_name="muse-review",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
