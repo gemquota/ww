@@ -14,6 +14,7 @@ from typing import Any
 
 from src.cookie_loader import load_cookie_environment
 from src.ww_client import WWClient
+from src.ui_observation import coarse_ui_observation
 
 
 def _extract_json(text: str) -> dict[str, Any]:
@@ -39,6 +40,7 @@ async def deliberate_ui_action(
     experience: dict[str, Any],
 ) -> dict[str, Any]:
     """Ask Gemini to deliberate over the fixed candidate set."""
+    observation = coarse_ui_observation(observation)
     # Match the dashboard's cookie-file fallback so System Two can use the
     # same Gemini Web Chat credentials as the browser runtime.
     if not os.getenv("SECURE_1PSID"):
