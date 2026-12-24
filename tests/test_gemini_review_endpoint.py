@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import unittest
 from contextlib import asynccontextmanager
 from importlib import import_module
@@ -8,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 from src.dashboard.session_store import SessionCapacityError
 from pydantic import ValidationError
 
@@ -141,6 +143,32 @@ class GeminiReviewEndpointTests(unittest.TestCase):
                 prompt="x" * 20001,
                 session_name="muse-review",
             )
+
+
+    def test_http_route_requires_configured_api_key(self):
+        with patch.dict(os.environ, {"WW_DASHBOARD_API_KEY": "test-secret"}, clear=False):
+            with patch.dict(os.environ, {"WW_DASHBOARD_API_KEYS": ""}, clear=False):
+                with TestClient(dashboard_module.app) as client:
+                    missing = client.post(
+                        "/api/v1/providers/gemini/review",
+                        json={"prompt": "Review this."},
+                    )
+                    invalid = client.post(
+                        "/api/v1/providers/gemini/review",
+                        json={"prompt": "Review this."},
+                        headers={"X-API-Key": "wrong-secret"},
+                    )
+        self.assertEqual(missing.status_code, 401)
+        self.assertEqual(invalid.status_code, 401)
+
+    def test_http_route_fails_closed_when_api_key_is_not_configured(self):
+        with patch.dict(os.environ, {"WW_DASHBOARD_API_KEY": "", "WW_DASHBOARD_API_KEYS": ""}, clear=False):
+            with TestClient(dashboard_module.app) as client:
+                response = client.post(
+                    "/api/v1/providers/gemini/review",
+                    json={"prompt": "Review this."},
+                )
+        self.assertEqual(response.status_code, 503)
 
 
 if __name__ == "__main__":
