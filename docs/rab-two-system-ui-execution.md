@@ -1,10 +1,12 @@
 # WW -> RAB two-system UI execution
 
 The `rab_ui_action` tool connects the Jev/Gemini decision layer to the vendored
-RAB/MacroDroid bridge. It is registered in the shared terminal/browser runtime
-as an execution-risk tool, so WW's device-local approval controller runs before
-the function can dispatch any input. It is not exposed through the remote
-read-only tool surface.
+RAB/MacroDroid bridge. It is registered in the terminal runtime as an
+execution-risk tool, so WW's device-local approval controller runs before the
+function can dispatch any input. Browser sessions deliberately omit both
+`rab_ui_action` and `rab_device_action`: the current browser approval event has
+no interactive approval-response channel, so device mutation is unavailable
+there rather than waiting on a terminal prompt.
 
 ## Request contract
 
