@@ -126,12 +126,16 @@ _TOOL_DESCRIPTIONS = {
 }
 
 
-def build_tool_registry(workspace_root: str | Path) -> ToolRegistry:
-    """Build the canonical registry used by both terminal and browser sessions."""
+def build_tool_registry(
+    workspace_root: str | Path, *, allow_device_actions: bool = True
+) -> ToolRegistry:
+    """Build a tool registry; browser sessions can exclude device mutation tools."""
     root = Path(workspace_root).expanduser().resolve()
     set_workspace_root(root)
     registry = ToolRegistry()
     for name, function in _TOOL_FUNCTIONS.items():
+        if not allow_device_actions and name in {"rab_device_action", "rab_ui_action"}:
+            continue
         registry.register(name, function, _TOOL_DESCRIPTIONS[name], _TOOL_SCHEMAS[name])
     return registry
 
@@ -261,10 +265,13 @@ class ConversationRuntime:
         max_tool_calls: int = 24,
         tool_timeout: float = 120.0,
         feedback_limit: int = 12000,
+        allow_device_actions: bool = True,
     ) -> None:
         self.client = client
         self.workspace_root = Path(workspace_root or Path.cwd()).expanduser().resolve()
-        self.registry = build_tool_registry(self.workspace_root)
+        self.registry = build_tool_registry(
+            self.workspace_root, allow_device_actions=allow_device_actions
+        )
         self.permission_manager = PermissionManager(self.workspace_root)
         self.approval_controller = approval_controller or LocalApprovalController(
             session_id=session_id
