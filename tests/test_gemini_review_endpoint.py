@@ -97,7 +97,9 @@ def test_gemini_review_rejects_conversation_id_from_another_session():
         else:
             raise AssertionError("cross-session conversation ID was accepted")
 
-\n\ndef test_gemini_review_session_name_is_constrained():
+
+
+def test_gemini_review_session_name_is_constrained():
     from pydantic import ValidationError
 
     for invalid in ("", "space name", "../other-session", "session?x=1"):
