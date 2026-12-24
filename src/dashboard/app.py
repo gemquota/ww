@@ -182,7 +182,10 @@ async def _create_browser_client(session_id: str) -> BrowserConversation:
             status_code=503,
             detail="Gemini Web Chat is unavailable. Check SECURE_1PSID and WW_COOKIE_FILE.",
         ) from exc
-    runtime = ConversationRuntime(client, workspace_root=WORKSPACE_ROOT, session_id=session_id)
+    runtime = ConversationRuntime(
+        client, workspace_root=WORKSPACE_ROOT, session_id=session_id,
+        allow_device_actions=False,
+    )
     return BrowserConversation(client, runtime)
 
 
