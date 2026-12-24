@@ -20,6 +20,7 @@ The server binds to loopback by default. Protected endpoints require `X-API-Key`
 | GET | `/api/v1/health` | Backend and local database health | API key |
 | GET | `/api/v1/runtime` | Workspace, Python, backend and credential readiness | API key |
 | POST | `/api/v1/chat/stream` | Streaming chat and tool lifecycle events (SSE) | API key |
+| POST | `/api/v1/providers/gemini/review` | Model-only Gemini Web review, without local tool execution | API key |
 | POST | `/chat` | Non-streaming compatibility chat | API key |
 | POST | `/tools/execute` | Direct read-only tool call | API key + opt-in |
 
@@ -42,6 +43,43 @@ X-API-Key: <local-api-key>
 ```
 
 The response is an SSE stream with JSON `data:` events. Event types include model text deltas, tool start, approval required, tool result, tool-round completion, final completion and error. Tool calls are executed by the shared runtime; they are not executed in the browser.
+
+## Gemini Web review adapter
+
+`POST /api/v1/providers/gemini/review` exposes WW's existing authenticated
+Gemini Web Chat session as a narrow model-only review endpoint. It uses the
+same `WWClient` and Google Web session cookies as the terminal, but calls
+`ask_output` directly instead of entering `ConversationRuntime`'s tool loop.
+The endpoint cannot read or modify the WW workspace, run shell commands,
+invoke RAB, or approve local tools.
+
+Request:
+
+```http
+POST /api/v1/providers/gemini/review
+Content-Type: application/json
+X-API-Key: <local-api-key>
+```
+
+```json
+{
+  "prompt": "Adversarially review this design for correctness and security.",
+  "session_name": "muse-pr-review",
+  "conversation_id": null
+}
+```
+
+The response contains `provider: "gemini-web-session"`, the review text and
+the Gemini conversation ID. Review sessions are namespaced separately from
+ordinary browser chats. A supplied conversation ID must match the active
+session; cross-session IDs are rejected with HTTP 409.
+
+This is still a device-hosted service. The backend binds to loopback by
+default. A remote Muse runtime cannot reach it until the user configures a
+private HTTPS tunnel/VPN and permits the route through that boundary. Do not
+expose the local API directly to the public internet. The API key protects
+the route; it does not replace TLS, network restriction, rotation or request
+logging. The Gemini Web cookies remain only on the WW device.
 
 ## Tool execution policy
 
