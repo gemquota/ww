@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi import HTTPException
+from src.dashboard.session_store import SessionCapacityError
 from pydantic import ValidationError
 
 dashboard_module = import_module("src.dashboard.app")
@@ -36,6 +37,16 @@ class _FakeConversation:
                 AssertionError("review route must not enter the local tool runtime")
             )
         )
+
+
+class _FailingSessionStore:
+    def __init__(self, error):
+        self.error = error
+
+    @asynccontextmanager
+    async def acquire(self, session_name, create_client):
+        raise self.error
+        yield  # pragma: no cover
 
 
 class _FakeSessionStore:
@@ -99,6 +110,30 @@ class GeminiReviewEndpointTests(unittest.TestCase):
                         prompt="Review this change.",
                         session_name=invalid,
                     )
+
+    def test_maps_session_capacity_to_503(self):
+        request = dashboard_module.GeminiReviewRequest(
+            prompt="Review this change.",
+            session_name="muse-review",
+        )
+        store = _FailingSessionStore(SessionCapacityError("review session capacity reached"))
+        with patch.object(dashboard_module, "_browser_sessions", store):
+            with self.assertRaises(HTTPException) as caught:
+                asyncio.run(dashboard_module.gemini_review(request))
+        self.assertEqual(caught.exception.status_code, 503)
+
+    def test_does_not_leak_provider_exception_details(self):
+        request = dashboard_module.GeminiReviewRequest(
+            prompt="Review this change.",
+            session_name="muse-review",
+        )
+        store = _FailingSessionStore(RuntimeError("private cookie or prompt detail"))
+        with patch.object(dashboard_module, "_browser_sessions", store):
+            with self.assertRaises(HTTPException) as caught:
+                asyncio.run(dashboard_module.gemini_review(request))
+        self.assertEqual(caught.exception.status_code, 502)
+        self.assertEqual(caught.exception.detail, "Gemini review failed: RuntimeError")
+        self.assertNotIn("private cookie", caught.exception.detail)
 
     def test_rejects_oversized_prompt(self):
         with self.assertRaises(ValidationError):
